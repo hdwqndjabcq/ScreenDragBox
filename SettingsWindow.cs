@@ -9,6 +9,7 @@ internal sealed class SettingsWindow : Form
     private readonly CheckBox alt = new CheckBox { Text = "Alt", AutoSize = true };
     private readonly CheckBox shift = new CheckBox { Text = "Shift", AutoSize = true };
     private readonly ComboBox keys = CreateChoices(76, "快捷键按键");
+    private readonly ComboBox dragTrigger = CreateChoices(232, "框选触发方式");
     private readonly ComboBox colorMode = CreateChoices(106, "渐变模式");
     private readonly ComboBox fixedGradient = CreateChoices(134, "固定渐变配色");
     private readonly TextBox lineWidth = CreateNumber("线宽");
@@ -27,7 +28,7 @@ internal sealed class SettingsWindow : Form
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
         Font = SystemFonts.MessageBoxFont;
-        ClientSize = new Size(490, 264);
+        ClientSize = new Size(490, 302);
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MinimizeBox = false;
@@ -60,6 +61,12 @@ internal sealed class SettingsWindow : Form
         if (!hotKeyActive && settings.KeyCode != 0)
             status.Text = "当前快捷键未能注册，请更换组合。";
 
+        dragTrigger.Items.Add("直接左键拖动");
+        // The index is the modifier bitmask, from no modifiers through Ctrl + Alt + Shift.
+        for (int modifiers = 1; modifiers <= HotKeyWindow.SupportedModifiers; modifiers++)
+            dragTrigger.Items.Add(HotKeyWindow.FormatChord(modifiers, "左键拖动"));
+        dragTrigger.SelectedIndex = settings.DragModifiers;
+
         colorMode.Items.AddRange(new object[] { "循环渐变", "固定渐变" });
         for (int index = 0; index < FramePalette.Count; index++)
             fixedGradient.Items.Add(FramePalette.Name(index));
@@ -81,18 +88,19 @@ internal sealed class SettingsWindow : Form
         var layout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill, Padding = new Padding(20, 18, 20, 16),
-            ColumnCount = 2, RowCount = 6
+            ColumnCount = 2, RowCount = 7
         };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 86));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        for (int row = 0; row < 6; row++)
+        for (int row = 0; row < layout.RowCount; row++)
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-        AddRow(layout, 0, "快捷键", CreateRow(control, alt, shift, keys));
-        AddRow(layout, 1, "线宽", CreateRow(lineWidth, Unit("像素")));
-        AddRow(layout, 2, "配色", CreateRow(colorMode, fixedGradient, preview));
-        AddRow(layout, 3, "淡出时长", CreateRow(fade, Unit("毫秒")));
-        layout.Controls.Add(status, 0, 4);
+        AddRow(layout, 0, "触发方式", CreateRow(dragTrigger));
+        AddRow(layout, 1, "启停快捷键", CreateRow(control, alt, shift, keys));
+        AddRow(layout, 2, "线宽", CreateRow(lineWidth, Unit("像素")));
+        AddRow(layout, 3, "配色", CreateRow(colorMode, fixedGradient, preview));
+        AddRow(layout, 4, "淡出时长", CreateRow(fade, Unit("毫秒")));
+        layout.Controls.Add(status, 0, 5);
         layout.SetColumnSpan(status, 2);
 
         var save = new Button { Text = "保存", Width = 86, Height = 30, AccessibleName = "保存设置" };
@@ -103,7 +111,7 @@ internal sealed class SettingsWindow : Form
         buttons.FlowDirection = FlowDirection.RightToLeft;
         buttons.Anchor = AnchorStyles.Right;
         buttons.Margin = new Padding(0, 8, 0, 0);
-        layout.Controls.Add(buttons, 0, 5);
+        layout.Controls.Add(buttons, 0, 6);
         layout.SetColumnSpan(buttons, 2);
         AcceptButton = save;
         CancelButton = cancel;
@@ -175,6 +183,7 @@ internal sealed class SettingsWindow : Form
         var edited = new AppSettings
         {
             Modifiers = modifiers, KeyCode = key, BorderWidth = width,
+            DragModifiers = dragTrigger.SelectedIndex,
             CycleColors = colorMode.SelectedIndex == 0, FixedGradient = fixedGradient.SelectedIndex,
             FadeMilliseconds = duration
         };

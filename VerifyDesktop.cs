@@ -277,7 +277,7 @@ internal static class VerifyDesktop
         return name.ToString();
     }
 
-    private static Rectangle FindBlankDesktopArea()
+    internal static Rectangle FindBlankDesktopArea()
     {
         Rectangle work = Screen.PrimaryScreen.WorkingArea;
         for (int y = work.Top + 75; y < work.Bottom - 200; y += 100)
@@ -313,7 +313,7 @@ internal static class VerifyDesktop
         }
     }
 
-    private sealed class DesktopInputWatcher : IDisposable
+    internal sealed class DesktopInputWatcher : IDisposable
     {
         private readonly MouseObserver callback;
         private readonly IntPtr handle;

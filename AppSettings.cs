@@ -14,6 +14,7 @@ internal sealed class AppSettings
 
     [DataMember] public int Modifiers { get; set; }
     [DataMember] public int KeyCode { get; set; }
+    [DataMember] public int DragModifiers { get; set; }
     [DataMember] public int BorderWidth { get; set; }
     [DataMember] public bool CycleColors { get; set; }
     [DataMember] public int FixedGradient { get; set; }
@@ -34,6 +35,7 @@ internal sealed class AppSettings
     {
         Modifiers = HotKeyWindow.Control | HotKeyWindow.Alt;
         KeyCode = (int)Keys.F9;
+        DragModifiers = 0;
         BorderWidth = 4;
         CycleColors = true;
         FixedGradient = 0;
@@ -43,6 +45,7 @@ internal sealed class AppSettings
     public bool IsValid()
     {
         return HotKeyWindow.IsValid(Modifiers, KeyCode) &&
+            (DragModifiers & ~HotKeyWindow.SupportedModifiers) == 0 &&
             BorderWidth >= MinBorderWidth && BorderWidth <= MaxBorderWidth &&
             FixedGradient >= 0 && FixedGradient < FramePalette.Count &&
             FadeMilliseconds >= MinFade && FadeMilliseconds <= MaxFade;

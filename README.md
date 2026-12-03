@@ -1,8 +1,8 @@
 # ScreenDragBox
 
-用于录屏演示的 Windows 拖框提示工具。按住左键拖动时，屏幕上实时出现一个内部透明的圆角渐变框。松手后，边框停在最终位置，默认约 500 毫秒淡出。
+用于录屏演示的 Windows 拖框提示工具。按住左键拖动时，屏幕上实时出现一个内部透明的圆角渐变框。也可设置成按住 Ctrl、Alt、Shift 或它们的组合才触发。松手后，边框停在最终位置，默认约 500 毫秒淡出。
 
-> ScreenDragBox is a portable Windows tray utility for live demos and screen recordings. Drag to show a click-through gradient outline, then release to fade it in place.
+> ScreenDragBox is a portable Windows tray utility for live demos and screen recordings. Drag directly or hold a configurable modifier combination to show a click-through gradient outline, then release to fade it in place.
 
 从 [GitHub Releases](https://github.com/hdwqndjabcq/ScreenDragBox/releases/latest) 下载 `ScreenDragBox.exe` 即可运行。当前版本在 Windows 11 上实测，使用系统自带的 .NET Framework，无需安装程序或管理员权限。EXE 未做 Authenticode 签名。
 
@@ -12,12 +12,15 @@
 
 | 设置 | 默认值与可选范围 |
 | --- | --- |
-| 快捷键 | `Ctrl + Alt + F9` 启停框选。可以更换组合或选择「无」。 |
+| 触发方式 | 默认「直接左键拖动」。可选 Ctrl、Alt、Shift 中的一个或多个键，例如 `Ctrl + Shift + 左键拖动`。 |
+| 启停快捷键 | `Ctrl + Alt + F9` 全局启停框选。可以更换组合或选择「无」。 |
 | 线宽 | 默认 4 像素，可填 1–12 像素。 |
 | 配色 | 默认「循环渐变」。选「固定渐变」后，可从六组预设中选定一组。 |
 | 淡出时长 | 默认 500 毫秒，可填 100–3000 毫秒。 |
 
 保存后立即生效，并写入 `%LOCALAPPDATA%\ScreenDragBox\settings.json`。保存配置前先尝试注册新快捷键，遇到冲突时在设置页提示，并保留原有配置和绑定。
+
+选择组合键后，先按住选定的键，再按下左键拖动。程序在左键按下时判断是否触发。中途补按修饰键不会开启这次框选，已触发的框选会持续到松开左键。使用旧版配置升级时，触发方式默认保持直接左键拖动。
 
 ## 适用场景与同类工具
 
@@ -41,7 +44,7 @@ ScreenDragBox 适合操作软件时顺手框出讲解区域。一次拖动完成
 | [FrameOverlay.cs](FrameOverlay.cs) | GDI+、Win32 分层窗口 | 绘制并合成抗锯齿圆角渐变边框，管理四块位图及原生窗口资源 |
 | [FramePalette.cs](FramePalette.cs) | `System.Drawing.Color` | 为预览与实际边框提供相同的渐变端点 |
 | [DesktopMarquee.cs](DesktopMarquee.cs) | Win32、Microsoft Active Accessibility（MSAA） | 识别 Windows 桌面空白区域，阻止原生拖选并补发普通点击 |
-| [SettingsWindow.cs](SettingsWindow.cs) | Windows Forms | 提供四项设置、渐变预览和输入校验 |
+| [SettingsWindow.cs](SettingsWindow.cs) | Windows Forms | 提供触发方式、启停快捷键、线宽、配色和淡出设置 |
 | [AppSettings.cs](AppSettings.cs) | .NET Framework JSON 序列化 | 加载默认值，用临时文件和替换操作保存用户配置 |
 | [HotKeyWindow.cs](HotKeyWindow.cs) | Win32 `RegisterHotKey` 和 `WM_HOTKEY` | 通过消息窗口接收全局快捷键，保存成功后切换绑定 |
 | [ScreenDragBox.manifest](ScreenDragBox.manifest) | Windows 应用清单 | 声明 `asInvoker` 和 `PerMonitorV2` DPI 感知，使用当前用户权限启动 |
@@ -53,7 +56,9 @@ Windows Forms 提供托盘图标、菜单、定时器和消息循环。本工具
 
 ```mermaid
 flowchart LR
-    A[按下左键并记录起点] --> B{移动达到 5 像素}
+    A[按下左键] --> H{符合触发方式}
+    H -->|否| I[按原方式处理鼠标输入]
+    H -->|是| B{从按下点移动达到 5 像素}
     B -->|是| C[更新矩形并实时画框]
     B -->|松开且未达到门槛| D[结束点击]
     C -->|继续移动| C
@@ -63,7 +68,7 @@ flowchart LR
 ```
 
 1. `GlobalMouse` 监听 `WM_LBUTTONDOWN`、`WM_MOUSEMOVE` 和 `WM_LBUTTONUP`，把坐标交给 `TrayApplication`。普通输入调用 `CallNextHookEx`，让系统和其他应用继续处理。[Microsoft Learn：LowLevelMouseProc](https://learn.microsoft.com/en-us/windows/win32/winmsg/lowlevelmouseproc)
-2. 按下时记录起点。当横向或纵向位移首次达到 **5 个物理像素**时，开始绘制。在循环模式下，此时切换到下一组渐变。矩形左上角分别取两点坐标的最小值，宽高取两点的坐标差绝对值加 1。由此支持四个拖动方向，同时包含两个端点。
+2. 左键按下时根据配置检查修饰键，并为符合触发条件的手势记录起点。当横向或纵向位移首次达到 **5 个物理像素**时，开始绘制。在循环模式下，此时切换到下一组渐变。矩形左上角分别取两点坐标的最小值，宽高取两点的坐标差绝对值加 1。由此支持四个拖动方向，同时包含两个端点。[Microsoft Learn：GetAsyncKeyState](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getasynckeystate)
 3. 首次形成矩形时，鼠标钩子向界面线程投递绘制请求，消息循环处理请求后即可画首帧。连续移动时，程序合并输入并在两次拖拽绘制间保留约 **8 毫秒**的间隔，定时器补画间隔内尚未提交的最后一次变化。没有待画内容时停止刷新，已绘制的边框保持可见。松开时用释放位置确定最终矩形，再由 **15 毫秒**定时器和 `Stopwatch` 驱动线性淡出。
 4. 淡出完成后停止定时器并隐藏覆盖层。若下一次拖动在淡出结束之前达到门槛，新框会接替旧框。托盘暂停会立即隐藏当前边框。
 
@@ -100,7 +105,7 @@ Windows 11 单屏，工作区 2560 × 1516，32 个逻辑处理器，线宽 8 �
 
 Windows 桌面的原生选区由 Explorer 绘制，程序自己的逐像素透明只控制提示层。`DesktopMarquee` 先用 `WindowFromPoint` 和窗口类判断是否命中桌面视图，再用 `AccessibleObjectFromPoint` 查询控件角色，以区分桌面空白区域和图标。识别依赖 Explorer 的窗口结构和 MSAA 角色。窗口探测失败或角色不匹配时，事件按普通路径传递。`SendMessageTimeout` 为窗口探活设置了 20 毫秒超时，后续 MSAA 查询仍在钩子所在的 STA 线程同步执行，其耗时取决于 Explorer 的响应。[Microsoft Learn：AccessibleObjectFromPoint](https://learn.microsoft.com/en-us/windows/win32/api/oleacc/nf-oleacc-accessibleobjectfrompoint)
 
-确认按下点在桌面空白处时，钩子暂缓向系统交付左键按下和松开。形成拖动时，两条消息都由程序消费，Explorer 无法从这次按下开始绘制原生选区。若只发生一次点击，程序在钩子回调返回后确认光标仍位于同一桌面的空白处，再用 `SendInput` 补发一对按下和松开。补发事件带标记，防止钩子把它再次当成新手势。桌面图标和其他应用保留原有交互，其他应用自行绘制的选区仍由该应用控制。
+手势符合触发方式且按下点在桌面空白处时，钩子暂缓向系统交付左键按下和松开。形成拖动时，两条消息都由程序消费，Explorer 无法从这次按下开始绘制原生选区。若只发生一次点击，程序在钩子回调返回后确认光标仍位于同一桌面的空白处，再用 `SendInput` 补发一对按下和松开。补发事件带标记，防止钩子把它再次当成新手势。组合键模式下，未触发的空白处拖动仍由 Explorer 处理。其他应用自行绘制的选区仍由该应用控制。
 
 ## 构建与验证
 
@@ -134,6 +139,7 @@ if ($LASTEXITCODE -ne 0) { throw '白底窗口验证失败。' }
 | 本机 Windows 白底测试窗口 | 原地按住及轻微抖动不出框。小框内部透明，边框随四向拖动更新，渐变在相邻两次框选间接续，松开原地淡出，底层窗口收到点击和拖动并保有焦点。 |
 | 本机 Windows 桌面空白处 | 钩子观察确认拖拽的左键按下和松开被拦截，普通点击补发一次按下和一次松开。 |
 | [VerifySettings.cs](VerifySettings.cs) 使用临时配置 | 验证快捷键启停、占用提示、设置持久化、写入失败保留旧配置，以及固定配色、线宽和淡出时长应用到实际边框。 |
+| 触发方式回归测试 | 验证直接拖框、完整组合键触发、缺键和晚按时放行，以及左键松开后淡出。Windows 桌面测试覆盖了未触发时放行和触发时抑制原生选框。 |
 
 现有结果来自单屏桌面采样和输入事件检查。不同录屏软件的捕获模式、双屏混合缩放尚待实测。系统录屏软件能否录到覆盖层取决于它选用的捕获方式。
 
@@ -152,5 +158,4 @@ if ($LASTEXITCODE -ne 0) { throw 'Performance harness failed to build.' }
 ## 后续方向
 
 1. **录屏和多屏验收。** 记录 OBS 显示器采集与窗口采集的实际回放，并验证不同缩放比例之间的跨屏拖动。
-2. **可选触发方式。** 增加「按住修饰键才显示框」的模式，减少日常选字、拖文件时出现提示，保留一键启停的工作流。
-3. **桌面按下延迟。** 单独测量空白处按下时 Explorer 查询的耗时，依据长尾数据评估怎样缩短等待，同时保留桌面图标操作和原生选框抑制。
+2. **桌面按下延迟。** 单独测量空白处按下时 Explorer 查询的耗时，依据长尾数据评估怎样缩短等待，同时保留桌面图标操作和原生选框抑制。

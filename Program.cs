@@ -122,6 +122,9 @@ internal sealed class TrayApplication : ApplicationContext
         switch (message)
         {
             case GlobalMouse.LeftDown:
+                // Check the chord once so a gesture already in progress keeps its original behavior.
+                if (!GlobalMouse.ModifiersHeld(settings.DragModifiers))
+                    return false;
                 if (dragging)
                     FinishDrag();
                 anchor = position;

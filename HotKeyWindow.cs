@@ -7,6 +7,7 @@ internal sealed class HotKeyWindow : NativeWindow, IDisposable
     public const int Alt = 1;
     public const int Control = 2;
     public const int Shift = 4;
+    public const int SupportedModifiers = Alt | Control | Shift;
     private const int NoRepeat = 0x4000;
     private const int HotKeyMessage = 0x0312;
 
@@ -29,7 +30,7 @@ internal sealed class HotKeyWindow : NativeWindow, IDisposable
             return modifiers == 0;
 
         // Ctrl or Alt prevents common typing and Shift-selection gestures from being reserved.
-        return (modifiers & (Control | Alt)) != 0 && (modifiers & ~(Control | Alt | Shift)) == 0 &&
+        return (modifiers & (Control | Alt)) != 0 && (modifiers & ~SupportedModifiers) == 0 &&
             ((key >= (int)Keys.F1 && key <= (int)Keys.F11) ||
              (key >= (int)Keys.A && key <= (int)Keys.Z) ||
              (key >= (int)Keys.D0 && key <= (int)Keys.D9));
@@ -44,10 +45,14 @@ internal sealed class HotKeyWindow : NativeWindow, IDisposable
 
     public static string Describe(int modifiers, int key)
     {
-        return key == 0 ? string.Empty :
-            ((modifiers & Control) != 0 ? "Ctrl + " : "") +
+        return key == 0 ? string.Empty : FormatChord(modifiers, KeyName(key));
+    }
+
+    public static string FormatChord(int modifiers, string baseKey)
+    {
+        return ((modifiers & Control) != 0 ? "Ctrl + " : "") +
             ((modifiers & Alt) != 0 ? "Alt + " : "") +
-            ((modifiers & Shift) != 0 ? "Shift + " : "") + KeyName(key);
+            ((modifiers & Shift) != 0 ? "Shift + " : "") + baseKey;
     }
 
     public bool TryPrepare(int modifiers, int key, out int candidate)

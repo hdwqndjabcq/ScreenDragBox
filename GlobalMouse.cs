@@ -2,6 +2,7 @@ using System;
 using System.ComponentModel;
 using System.Drawing;
 using System.Runtime.InteropServices;
+using System.Windows.Forms;
 
 internal sealed class GlobalMouse : IDisposable
 {
@@ -24,6 +25,13 @@ internal sealed class GlobalMouse : IDisposable
         hook = SetWindowsHookEx(LowLevelMouse, callback, GetModuleHandle(null), 0);
         if (hook == IntPtr.Zero)
             throw new Win32Exception(Marshal.GetLastWin32Error());
+    }
+
+    public static bool ModifiersHeld(int modifiers)
+    {
+        return ((modifiers & HotKeyWindow.Control) == 0 || GetAsyncKeyState((int)Keys.ControlKey) < 0) &&
+            ((modifiers & HotKeyWindow.Alt) == 0 || GetAsyncKeyState((int)Keys.Menu) < 0) &&
+            ((modifiers & HotKeyWindow.Shift) == 0 || GetAsyncKeyState((int)Keys.ShiftKey) < 0);
     }
 
     private IntPtr OnMouse(int code, IntPtr message, IntPtr data)
@@ -74,4 +82,7 @@ internal sealed class GlobalMouse : IDisposable
 
     [DllImport("user32.dll")]
     private static extern bool UnhookWindowsHookEx(IntPtr hook);
+
+    [DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int key);
 }
