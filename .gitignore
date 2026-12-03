@@ -1,0 +1,9 @@
+.verify/
+publish/
+bin/
+obj/
+.vs/
+*.exe
+*.pdb
+*.user
+settings.json
